@@ -8,7 +8,7 @@
     "shaffy": { "id": 162479602, "name": "Shaffy from SwimScore", "email": "shaffy@myswimscore.com" }
   },
 
-  "_ownerPolicy_note": "This workflow never sets and never clears hubspot_owner_id. Ownership is what the Slack stale brief splits on, so it is left exactly as found. (Superseded the 2026-08-18 rule that blanked the owner on every Reply-to-be-enriched deal — that rule would have emptied the very field the brief now groups by.)",
+  "_ownerPolicy_note": "This workflow never sets and never clears hubspot_owner_id. Ownership is what the email stale brief splits on, so it is left exactly as found. (Superseded the 2026-08-18 rule that blanked the owner on every Reply-to-be-enriched deal — that rule would have emptied the very field the brief now groups by.)",
 
   "_stages_note": "Verified live against get_properties(deals, dealstage). Re-verify this way before trusting stage names — the board gets relabelled from time to time without this file being updated.",
   "pipelines": {
@@ -108,7 +108,7 @@
       "initialReplySS": {
         "property": "initial_reply_ss",
         "emptyMeansFollowUpOwed": true,
-        "_note": "Our reply TO that first reply — not our original cold email — verbatim, NO prefix. Leave EMPTY if we genuinely have not answered. Empty is a deliberate flag: it drives the digest's reply-owed list and ranks the deal to the top of the Slack stale brief."
+        "_note": "Our reply TO that first reply — not our original cold email — verbatim, NO prefix. Leave EMPTY if we genuinely have not answered. Empty is a deliberate flag: it drives the digest's reply-owed list and ranks the deal to the top of the email stale brief."
       },
       "timeToFirstReplyHrs": {
         "property": "time_to_first_reply_hrs",
@@ -201,10 +201,10 @@
     "lineFormat": "Deal name, days quiet, who spoke last, and the single most useful detail for picking it back up (what they asked, what was promised)."
   },
 
-  "slack": {
-    "_note": "Slack is OUTPUT ONLY in this workflow — the deal channels are no longer read as a source.",
-    "dailyRecapChannel": "C0BHZG6LDMG",
-    "dailyRecapChannelName": "#daily-recap"
+  "email": {
+    "_note": "The daily brief is EMAIL ONLY. It goes to Shaffy alone; nothing is posted to Slack or any shared channel.",
+    "dailyRecapTo": "shaffy@myswimscore.com",
+    "subjectFormat": "SwimScore daily sweep — {M}/{D}"
   },
 
   "_removed_2026-08-19": "Removed in the enrichment-only rewrite, deliberately, not by oversight: Notion internal tracker and the notion-todos workflow; Granola call notes; HubSpot Task creation (stale items go to Slack now, not a task queue); reading the Slack deal channels as an ingest source; general deal creation and the newDealDiscovery block (a separate automation creates a deal on every Lemlist reply; only shopifyIntake above still creates); every stage-advance rule; and the owner-clearing policy (it emptied the field the Slack split now groups by)."

@@ -1,15 +1,15 @@
 ---
 name: daily-crm
-description: Enrich the existing HubSpot pipeline with conversation context, then post a stale-deal brief to Slack. Sweeps every deal at "Reply (to-be-enriched)" and fills its touch-tracking fields from the Lemlist inbox and Front (who spoke last, whether SwimScore has replied yet, first reply on each side, channel), links every thread participant's contact record to the deal (creating one, search-first, only if genuinely new), then reads every Gmail message from the last 24 hours — inbox and sent, for shaffy@myswimscore.com — reconciling a thread count so none go unlogged, and attaches each lead-related email thread to its deal as a single full-thread note that is updated in place as the thread grows. Then audits every open pipeline deal with an empty initial_reply_ss against Front to catch replies that were sent but never logged — this reply-owed list is the workflow's key metric. Then checks the Shopify website contact form for new B2B enquiries. Ends by posting to #daily-recap the deals with no touchpoint in 4+ days, split by owner (Alex / Shaffy) and ranked by who to contact first. Runs several times a day; every write is idempotent. This workflow NEVER moves a deal between stages and NEVER edits an existing contact's fields, and creates a deal in exactly one case — a Shopify contact-form enquiry with no existing deal; Lemlist replies get their deal from a separate automation.
+description: Enrich the existing HubSpot pipeline with conversation context, then email a stale-deal brief to shaffy@myswimscore.com. Sweeps every deal at "Reply (to-be-enriched)" and fills its touch-tracking fields from the Lemlist inbox and Front (who spoke last, whether SwimScore has replied yet, first reply on each side, channel), links every thread participant's contact record to the deal (creating one, search-first, only if genuinely new), then reads every Gmail message from the last 24 hours — inbox and sent, for shaffy@myswimscore.com — reconciling a thread count so none go unlogged, and attaches each lead-related email thread to its deal as a single full-thread note that is updated in place as the thread grows. Then audits every open pipeline deal with an empty initial_reply_ss against Front to catch replies that were sent but never logged — this reply-owed list is the workflow's key metric. Then checks the Shopify website contact form for new B2B enquiries. Ends by emailing shaffy@myswimscore.com the deals with no touchpoint in 4+ days, split by owner (Alex / Shaffy) and ranked by who to contact first. Runs several times a day; every write is idempotent. This workflow NEVER moves a deal between stages and NEVER edits an existing contact's fields, and creates a deal in exactly one case — a Shopify contact-form enquiry with no existing deal; Lemlist replies get their deal from a separate automation.
 ---
 
 Enrich the existing pipeline. Config: committed `hubspot.json`. Open with a
-per-source preflight (HubSpot, Lemlist, Front, Gmail, Shopify, Slack), then work
+per-source preflight (HubSpot, Lemlist, Front, Gmail, Shopify, Gmail send), then work
 the five steps in order.
 
 ## What this workflow is
 
-Its job is to put **context** on deals that already exist, and then tell Slack
+Its job is to put **context** on deals that already exist, and then email Shaffy
 which ones have gone quiet. It adds notes and fills fields. The one thing it
 creates is a deal for a website contact-form enquiry that has none (step 4),
 because nothing else is watching that channel.
@@ -43,7 +43,7 @@ sends someone chasing a reply that was already sent.
    a deal sits at Reply (to-be-enriched); that is a human judgement about who
    picks the lead up. Leave whatever is there alone — including blank. **Report
    the blanks** rather than filling them: unassigned deals get their own section
-   in the Slack brief (step 5) so they can be assigned.
+   in the email brief (step 5) so they can be assigned.
 5. **Safe to re-run.** This runs several times a day. Every write below is
    idempotent — dedup before you write, and a second run in the same hour must
    produce no duplicate notes and no churn.
@@ -130,7 +130,7 @@ just note it and move on — a dead lead is not worth enriching):
 
 **h. Note whether the deal has an owner.** Do not set one. Collect every deal at
 this stage with `hubspot_owner_id` blank — they go in the "needs assigning"
-section of the Slack brief so Shaffy or Alex can pick them up.
+section of the email brief so Shaffy or Alex can pick them up.
 
 **i. Backfill the Company if missing.** **Search by the contact's email domain
 first** — a blind create made 5 duplicate companies in one live run. Reuse on
@@ -343,7 +343,7 @@ For each submission in the window:
 
 Every deal created here goes in the digest: deal — company — "Shopify contact form".
 
-## Step 5 — Post the stale brief to Slack
+## Step 5 — Email the stale brief
 
 A deal is stale when its `last_touch_date` is more than **4 days** ago
 (`staleFollowUp.thresholdDays`). Scope: open deals in the Clinic Partnerships
@@ -362,8 +362,7 @@ anything; if there is one, leave it out of the ranked lists and note it under a
 short "already booked" line instead. Chasing these is exactly the noise that
 makes the brief get ignored.
 
-Post to `#daily-recap` (`slack.dailyRecapChannel`) — **that channel only, never
-any other.**
+Send the brief as ONE daily email to `shaffy@myswimscore.com` (`email.dailyRecapTo` in hubspot.json), subject `SwimScore daily sweep — {M}/{D}`, using the Gmail send/draft tool. **Never post to Slack or any shared channel.** Send it once per day: if one with that subject already went out today, do not send a second.
 
 **Group by type, and list every single one.** Two groups: **TRT & men's health**,
 and **fertility, IVF & other**. Do not truncate to a top handful and do not

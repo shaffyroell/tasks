@@ -1,5 +1,5 @@
 ---
-description: Enrich the existing HubSpot pipeline with conversation context (Reply-to-be-enriched sweep, then every Gmail message from the last 24 hours, then a pipeline-wide reply-owed audit against Front, then the Shopify contact form), and post a stale-deal brief to #daily-recap split by owner. Never moves a stage. Runs several times a day.
+description: Enrich the existing HubSpot pipeline with conversation context (Reply-to-be-enriched sweep, then every Gmail message from the last 24 hours, then a pipeline-wide reply-owed audit against Front, then the Shopify contact form), and email a stale-deal brief to shaffy@myswimscore.com split by owner. Never moves a stage. Runs several times a day.
 ---
 
 Run the pipeline enrichment sweep.
@@ -21,7 +21,7 @@ The guardrails, restated here so they are visible without loading anything else:
 3. **Never edit an existing contact's fields.** Linking a contact to its deal is
    fine, and creating a contact or company is fine too — but only search-first,
    reuse-on-match, create-only-if-nothing-exists. A blind create risks
-   duplicates. Never set or clear a deal's owner — ownership is what the Slack
+   duplicates. Never set or clear a deal's owner — ownership is what the email
    brief splits on.
 4. **Every write is idempotent.** This runs several times a day; a second run an
    hour later must produce no duplicate notes and no churn.
@@ -46,7 +46,7 @@ The five steps, in order:
    one; this is what keeps the reply-owed list trustworthy. Log every correction.
 4. Check the **Shopify contact form** for new B2B enquiries — the one place this
    workflow creates a deal.
-5. Post the **stale brief** (no touchpoint in 4+ days) to `#daily-recap`, split
+5. Email the **stale brief** (no touchpoint in 4+ days) by email to shaffy@myswimscore.com (never Slack), split
    by owner — Alex, then Shaffy — and ranked by who to contact first.
 
 End with the digest described in the skill.

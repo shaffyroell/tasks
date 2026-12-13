@@ -1,8 +1,8 @@
 {
-  "_comment": "HubSpot pipeline config for the daily-crm enrichment workflow — committed, no secrets. Rewritten 2026-08-19: this workflow is now enrichment-only. It adds context (notes + touch-tracking fields) to deals that already exist, and posts a stale-deal brief to Slack. It never moves a deal between stages, and creates a deal in exactly one case: a Shopify website contact-form enquiry with no existing deal (campaign replies already get a deal from a separate automation). Notion, Granola, HubSpot Task creation, Slack channel reading, and general deal creation were all removed in that rewrite. Updated 2026-08-20: Gmail lookback narrowed from 2 days to 24h (see sources.gmail), and a new pipeline-wide replyOwedAudit step added between the Gmail sweep and the Shopify check — see that block for why. Updated 2026-12-13: Front and Lemlist removed as sources at Shaffy's request; Smartlead (campaign email) and Heyreach (LinkedIn) replace them everywhere, including the reply-owed audit.",
+  "_comment": "HubSpot pipeline config for the daily-crm enrichment workflow — committed, no secrets. Rewritten 2026-08-19: this workflow is now enrichment-only. It adds context (notes + touch-tracking fields) to deals that already exist, and emails a stale-deal brief to shaffy@myswimscore.com. It never moves a deal between stages, and creates a deal in exactly one case: a Shopify website contact-form enquiry with no existing deal (campaign replies already get a deal from a separate automation). Notion, Granola, HubSpot Task creation, Slack channel reading, and general deal creation were all removed in that rewrite. Updated 2026-08-20: Gmail lookback narrowed from 2 days to 24h (see sources.gmail), and a new pipeline-wide replyOwedAudit step added between the Gmail sweep and the Shopify check — see that block for why. Updated 2026-12-13: Front and Lemlist removed as sources at Shaffy's request; Smartlead (campaign email) and Heyreach (LinkedIn) replace them everywhere, including the reply-owed audit.",
   "accountId": 243173089,
   "owners": {
-    "_note": "Verified live against search_owners on 2026-08-19. A prior version of this file mislabelled 163314964 as 'Syb' — it is Alex. Syb Roell is 165632552 and owns no deals in this workflow. These two ids drive the step-4 Slack split.",
+    "_note": "Verified live against search_owners on 2026-08-19. A prior version of this file mislabelled 163314964 as 'Syb' — it is Alex. Syb Roell is 165632552 and owns no deals in this workflow. These two ids drive the owner markers in the step-5 email brief.",
     "alex": {
       "id": 163314964,
       "name": "Alex from SwimScore",
@@ -15,7 +15,7 @@
     }
   },
   "_ownerPolicy_note": "This workflow never sets and never clears hubspot_owner_id. Ownership is what the email stale brief splits on, so it is left exactly as found. (Superseded the 2026-08-18 rule that blanked the owner on every Reply-to-be-enriched deal — that rule would have emptied the very field the brief now groups by.)",
-  "_stages_note": "Verified live against get_properties(deals, dealstage). Re-verify this way before trusting stage names — the board gets relabelled from time to time without this file being updated.",
+  "_stages_note": "Verified live against get_properties(deals, dealstage) on 2026-12-13. Re-verify this way before trusting stage names — the board gets relabelled from time to time without this file being updated.",
   "pipelines": {
     "clinicPartnerships": {
       "id": "2314112732",
@@ -32,11 +32,19 @@
         },
         "interestedSendInfo": {
           "id": "3744632514",
-          "label": "Interested, send Information"
+          "label": "Interested - 1st email suggesting call"
         },
         "interestedSendFollowup": {
           "id": "3744632516",
-          "label": "Interested, send follow-up"
+          "label": "Interested - 2nd follow-up reminder"
+        },
+        "interestedThirdFollowup": {
+          "id": "4242202303",
+          "label": "Interested - 3rd follow-up reminder"
+        },
+        "rescheduleNoShow": {
+          "id": "4279079642",
+          "label": "Reschedule / no-show demo"
         },
         "demoScheduled": {
           "id": "3744632517",
@@ -69,6 +77,10 @@
         "interestedNotNow": {
           "id": "4065138365",
           "label": "Interested (not now)"
+        },
+        "recontactLater": {
+          "id": "4242119365",
+          "label": "Recontact later (+3 follow-ups sent)"
         }
       }
     }
@@ -310,6 +322,7 @@
     "dailyRecapTo": "shaffy@myswimscore.com",
     "subjectFormat": "SwimScore daily sweep — {M}/{D}"
   },
-  "_removed_2026-08-19": "Removed in the enrichment-only rewrite, deliberately, not by oversight: Notion internal tracker and the notion-todos workflow; Granola call notes; HubSpot Task creation (stale items go to Slack now, not a task queue); reading the Slack deal channels as an ingest source; general deal creation and the newDealDiscovery block (a separate automation creates a deal on every Lemlist reply; only shopifyIntake above still creates); every stage-advance rule; and the owner-clearing policy (it emptied the field the Slack split now groups by).",
-  "_removed_2026-12-13": "Front and Lemlist removed as sources at Shaffy's request; replaced by Smartlead (email) and Heyreach (LinkedIn). The Front inbox id (inb_nh7fs) and the lemwarmup filter went with them."
+  "_removed_2026-08-19": "Removed in the enrichment-only rewrite, deliberately, not by oversight: Notion internal tracker and the notion-todos workflow; Granola call notes; HubSpot Task creation (stale items go to the email brief now, not a task queue); reading the Slack deal channels as an ingest source; general deal creation and the newDealDiscovery block (a separate automation creates a deal on every Lemlist reply; only shopifyIntake above still creates); every stage-advance rule; and the owner-clearing policy (it emptied the field the email brief now marks owners by).",
+  "_removed_2026-12-13": "Front and Lemlist removed as sources at Shaffy's request; replaced by Smartlead (email) and Heyreach (LinkedIn). The Front inbox id (inb_nh7fs) and the lemwarmup filter went with them.",
+  "_updated_2026-12-13": "Stage list re-synced with live HubSpot: added Interested - 3rd follow-up reminder (4242202303), Reschedule / no-show demo (4279079642) and Recontact later (4242119365), and relabelled the two Interested stages to match the board."
 }

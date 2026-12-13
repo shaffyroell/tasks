@@ -7,7 +7,7 @@ tracked separately so the workflow itself stays focused.
 
 The pipeline backfill is done, and keeping it current is the daily workflow — see
 [`.claude/skills/daily-crm/SKILL.md`](./.claude/skills/daily-crm/SKILL.md). It
-reads Lemlist, Front, Gmail, and the Shopify contact form, writes each
+reads Smartlead, Heyreach, Gmail, and the Shopify contact form, writes each
 conversation onto its deal, and posts a stale brief to `#daily-recap`.
 
 As of the 2026-08-19 rewrite it is **enrichment-only**: it adds context and never
@@ -30,8 +30,8 @@ is Shaffy's.
 - **Moving deal stages.** Removed entirely in the 2026-08-19 rewrite. Every
   earlier version of this repo that automated stage movement got it wrong often
   enough to be worth not doing.
-- **Creating deals from Lemlist / Front / Gmail.** A separate automation creates a
-  deal on every Lemlist reply. Only the Shopify contact form — which nothing else
+- **Creating deals from Smartlead / Heyreach / Gmail.** A separate automation creates a
+  deal on every campaign reply. Only the Shopify contact form — which nothing else
   watches — can create here.
 - **B2C Shopify orders and customers.** Individual patient purchases are not
   deals; only B2B website contact-form messages are read.

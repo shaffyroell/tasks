@@ -1,5 +1,5 @@
 ---
-description: Enrich the existing HubSpot pipeline with conversation context (Reply-to-be-enriched sweep, then every Gmail message from the last 24 hours, then a pipeline-wide reply-owed audit against Front, then the Shopify contact form), and email a stale-deal brief to shaffy@myswimscore.com split by owner. Never moves a stage. Runs several times a day.
+description: Enrich the existing HubSpot pipeline with conversation context (Reply-to-be-enriched sweep, then every Gmail message from the last 24 hours, then a pipeline-wide reply-owed audit against Smartlead and Heyreach, then the Shopify contact form), and email a stale-deal brief to shaffy@myswimscore.com split by owner. Never moves a stage. Runs several times a day.
 ---
 
 Run the pipeline enrichment sweep.
@@ -15,8 +15,8 @@ The guardrails, restated here so they are visible without loading anything else:
    call, a signed agreement, or a flat decline. Declines get Closed Lost
    *suggested* in the note and the digest. Shaffy moves every deal by hand.
 2. **Never create a deal, except from a Shopify website contact-form enquiry
-   that has none.** A separate automation already creates one on every Lemlist
-   reply, so a Lemlist/Front/Gmail lead with no deal is a digest line, not a gap
+   that has none.** A separate automation already creates one on every campaign
+   reply, so a Smartlead/Heyreach/Gmail lead with no deal is a digest line, not a gap
    to fill.
 3. **Never edit an existing contact's fields.** Linking a contact to its deal is
    fine, and creating a contact or company is fine too — but only search-first,
@@ -29,8 +29,8 @@ The guardrails, restated here so they are visible without loading anything else:
 The five steps, in order:
 
 1. Sweep every deal at **Reply (to-be-enriched)** and fill its touch-tracking
-   fields from the real conversation — Lemlist's full thread plus every matching
-   Front conversation — establishing who spoke last and whether SwimScore has
+   fields from the real conversation — the full Smartlead email history and the
+   Heyreach LinkedIn chatroom — establishing who spoke last and whether SwimScore has
    actually replied yet, and link (or create if genuinely new) every thread
    participant's contact record on the deal.
 2. Read **every Gmail message from the last 24 hours for shaffy@myswimscore.com**
@@ -40,7 +40,8 @@ The five steps, in order:
    nothing goes unlogged (see the skill) — this is exactly the step that missed
    8 real deals on 2026-08-19.
 3. **Reply-owed audit (the key metric):** for every OPEN pipeline deal with
-   `initial_reply_ss` blank — not just Reply-to-be-enriched — check Front for a
+   `initial_reply_ss` blank — not just Reply-to-be-enriched — check Smartlead,
+   Heyreach and Gmail for a
    reply that was sent but never logged, and correct it if found. Most replies
    go out immediately, so a blank field is usually a logging gap, not a real
    one; this is what keeps the reply-owed list trustworthy. Log every correction.

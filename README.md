@@ -1,7 +1,7 @@
 # Client Pipeline Enrichment — HubSpot (single source of truth)
 
 One workflow, run **several times a day**, that keeps the HubSpot pipeline
-honest. It reads the real conversation across Lemlist, Front, and Gmail, writes
+honest. It reads the real conversation across Smartlead, Heyreach, and Gmail, writes
 that context onto the deals that already exist, and posts a stale-deal brief to
 Slack.
 
@@ -13,11 +13,11 @@ It is deliberately narrow:
   call, a signed agreement, or a flat decline. Declines get Closed Lost
   *suggested* in the digest. Shaffy moves every deal by hand.
 - **It creates a deal in exactly one case:** a website contact-form enquiry that
-  has no deal yet. Lemlist replies already get a deal from a separate automation
+  has no deal yet. Campaign replies already get a deal from a separate automation
   the moment they land, so nothing else here creates.
 
 ```
-Lemlist · Front · Gmail · Shopify contact form
+Smartlead · Heyreach · Gmail · Shopify contact form
         │
         ▼
    ┌─────────────────────────────────────────┐
@@ -48,12 +48,12 @@ Lemlist · Front · Gmail · Shopify contact form
 
 All read through the connected account in this environment:
 
-- **Lemlist** — the primary source for a lead's first reply, on **both** channels
-  a campaign runs: email *and* LinkedIn. Read the full thread via
-  `get_inbox_conversation`, not the inbox preview.
-- **Front** — the shared *Email Replies* inbox (`inb_nh7fs`), which aggregates
-  replies across every rotating cold-outreach sending mailbox. Email only; its
-  value is catching follow-ups that never resurface in Lemlist's inbox view.
+- **Smartlead** — campaign email, the primary source for a lead's first email
+  reply. Read the full `email_history` via `get_campaign_lead_message_history`,
+  for every campaign the lead is in.
+- **Heyreach** — LinkedIn, the primary source for a lead's first LinkedIn reply.
+  Find the conversation with `get_conversations_v2`, then read it with
+  `get_chatroom`.
 - **Gmail** (`shaffy@myswimscore.com`) — every message from today and yesterday,
   inbox *and* sent, including threads where Shaffy is only cc'd.
 - **Shopify — B2B contact form only.** The `"New customer message"` submissions
@@ -64,11 +64,12 @@ All read through the connected account in this environment:
 
 Both are documented in `hubspot.json` because both caused real, wrong data:
 
-- **Front and Lemlist both lie about message direction.** Front's `kind` /
-  `origin.kind` routinely label SwimScore's own reply-in-thread as
-  inbound-from-customer; Lemlist tags our outbound as an inbound `emailsReplied`
-  activity, sometimes with a positive interest score. Read the body and the
-  signature to decide who actually sent something — never the metadata.
+- **Decide message direction from the message, not a tag.** In Smartlead,
+  `email_history` type `SENT` is ours and `REPLY` is theirs; Smartlead stops the
+  sequence on reply, so a `SENT` after a `REPLY` is a person answering. Smartlead
+  also counts auto-replies and out-of-office as replies, so read the body. Our
+  sending mailboxes rotate: get the live list with `get_email_accounts` each run,
+  never a hardcoded domain list.
 - **`search_threads` silently truncates long threads.** In production it returned
   4 messages of a real 16-message thread, hiding weeks of activity including the
   actual last touch, with no error. Use `get_thread` on anything that looks like
@@ -79,5 +80,5 @@ Both are documented in `hubspot.json` because both caused real, wrong data:
 Credentials never belong in this repo. `hubspot.json` holds only IDs and rules
 (no tokens) and is committed; real tokens go in env secrets or a gitignored
 `hubspot.local.json`. `accounts.json`, `.env`, and key files are gitignored. The
-workflow runs through connected MCP connectors (HubSpot, Gmail, Slack, Lemlist,
-Front, Shopify) and does not read or store API keys.
+workflow runs through connected MCP connectors (HubSpot, Gmail, Slack, Smartlead,
+Heyreach, Shopify) and does not read or store API keys.

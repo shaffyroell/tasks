@@ -1,15 +1,20 @@
 {
-  "_comment": "HubSpot pipeline config for the daily-crm enrichment workflow — committed, no secrets. Rewritten 2026-08-19: this workflow is now enrichment-only. It adds context (notes + touch-tracking fields) to deals that already exist, and posts a stale-deal brief to Slack. It never moves a deal between stages, and creates a deal in exactly one case: a Shopify website contact-form enquiry with no existing deal (Lemlist replies already get a deal from a separate automation). Notion, Granola, HubSpot Task creation, Slack channel reading, and general deal creation were all removed in that rewrite. Updated 2026-08-20: Gmail lookback narrowed from 2 days to 24h (see sources.gmail), and a new pipeline-wide replyOwedAudit step added between the Gmail sweep and the Shopify check — see that block for why.",
+  "_comment": "HubSpot pipeline config for the daily-crm enrichment workflow — committed, no secrets. Rewritten 2026-08-19: this workflow is now enrichment-only. It adds context (notes + touch-tracking fields) to deals that already exist, and posts a stale-deal brief to Slack. It never moves a deal between stages, and creates a deal in exactly one case: a Shopify website contact-form enquiry with no existing deal (campaign replies already get a deal from a separate automation). Notion, Granola, HubSpot Task creation, Slack channel reading, and general deal creation were all removed in that rewrite. Updated 2026-08-20: Gmail lookback narrowed from 2 days to 24h (see sources.gmail), and a new pipeline-wide replyOwedAudit step added between the Gmail sweep and the Shopify check — see that block for why. Updated 2026-12-13: Front and Lemlist removed as sources at Shaffy's request; Smartlead (campaign email) and Heyreach (LinkedIn) replace them everywhere, including the reply-owed audit.",
   "accountId": 243173089,
-
   "owners": {
     "_note": "Verified live against search_owners on 2026-08-19. A prior version of this file mislabelled 163314964 as 'Syb' — it is Alex. Syb Roell is 165632552 and owns no deals in this workflow. These two ids drive the step-4 Slack split.",
-    "alex": { "id": 163314964, "name": "Alex from SwimScore", "email": "info@myswimscore.com" },
-    "shaffy": { "id": 162479602, "name": "Shaffy from SwimScore", "email": "shaffy@myswimscore.com" }
+    "alex": {
+      "id": 163314964,
+      "name": "Alex from SwimScore",
+      "email": "info@myswimscore.com"
+    },
+    "shaffy": {
+      "id": 162479602,
+      "name": "Shaffy from SwimScore",
+      "email": "shaffy@myswimscore.com"
+    }
   },
-
   "_ownerPolicy_note": "This workflow never sets and never clears hubspot_owner_id. Ownership is what the email stale brief splits on, so it is left exactly as found. (Superseded the 2026-08-18 rule that blanked the owner on every Reply-to-be-enriched deal — that rule would have emptied the very field the brief now groups by.)",
-
   "_stages_note": "Verified live against get_properties(deals, dealstage). Re-verify this way before trusting stage names — the board gets relabelled from time to time without this file being updated.",
   "pipelines": {
     "clinicPartnerships": {
@@ -17,45 +22,106 @@
       "label": "Clinic Partnerships",
       "primary": true,
       "stages": {
-        "replyToBeEnriched":      { "id": "4154315512", "label": "Reply (to-be-enriched)" },
-        "inboundRequest":         { "id": "3744632513", "label": "Inbound request" },
-        "interestedSendInfo":     { "id": "3744632514", "label": "Interested, send Information" },
-        "interestedSendFollowup": { "id": "3744632516", "label": "Interested, send follow-up" },
-        "demoScheduled":          { "id": "3744632517", "label": "Demo scheduled" },
-        "contracting":            { "id": "3744104176", "label": "Contracting" },
-        "portalOnboarding":       { "id": "3744104177", "label": "Portal onboarding" },
-        "firstOrderPlaced":       { "id": "3744632518", "label": "First order placed" },
-        "activelyOrdering":       { "id": "3744632519", "label": "Actively ordering (active L3M)" },
-        "noOrdersL3M":            { "id": "4047247046", "label": "No orders (L3M)" },
-        "closedLost":             { "id": "3744104178", "label": "Closed Lost" },
-        "interestedNotNow":       { "id": "4065138365", "label": "Interested (not now)" }
+        "replyToBeEnriched": {
+          "id": "4154315512",
+          "label": "Reply (to-be-enriched)"
+        },
+        "inboundRequest": {
+          "id": "3744632513",
+          "label": "Inbound request"
+        },
+        "interestedSendInfo": {
+          "id": "3744632514",
+          "label": "Interested, send Information"
+        },
+        "interestedSendFollowup": {
+          "id": "3744632516",
+          "label": "Interested, send follow-up"
+        },
+        "demoScheduled": {
+          "id": "3744632517",
+          "label": "Demo scheduled"
+        },
+        "contracting": {
+          "id": "3744104176",
+          "label": "Contracting"
+        },
+        "portalOnboarding": {
+          "id": "3744104177",
+          "label": "Portal onboarding"
+        },
+        "firstOrderPlaced": {
+          "id": "3744632518",
+          "label": "First order placed"
+        },
+        "activelyOrdering": {
+          "id": "3744632519",
+          "label": "Actively ordering (active L3M)"
+        },
+        "noOrdersL3M": {
+          "id": "4047247046",
+          "label": "No orders (L3M)"
+        },
+        "closedLost": {
+          "id": "3744104178",
+          "label": "Closed Lost"
+        },
+        "interestedNotNow": {
+          "id": "4065138365",
+          "label": "Interested (not now)"
+        }
       }
     }
   },
-
   "_neverMoveStages_note": "ABSOLUTE. This workflow never writes dealstage — not on a positive reply, not on a confirmed call, not on a signed agreement, not on a clean decline. A decline gets Closed Lost SUGGESTED in the note and the digest; a soft 'not now' gets Interested (not now) suggested. Shaffy moves every deal by hand. If a run ever changes a stage, that is a bug and belongs in the digest.",
-
   "enrichment": {
-    "_note": "Step 1 sweeps every deal at sourceStageId and fills the fields below from the actual conversation (Lemlist full thread + every matching Front conversation + domain-wide Gmail + Calendly). Never derive a field from what HubSpot already stores — that stored value is what is being verified.",
+    "_note": "Step 1 sweeps every deal at sourceStageId and fills the fields below from the actual conversation (Smartlead full email history + Heyreach LinkedIn chatroom + domain-wide Gmail + Calendly). Never derive a field from what HubSpot already stores — that stored value is what is being verified.",
     "sourceStageId": "4154315512",
     "sourceStageLabel": "Reply (to-be-enriched)",
     "b2bType": {
       "property": "b2b_type",
       "_note": "Infer from what the practice actually is, per the reply or the company itself — not from the campaign name. Leave unset only if genuinely unclear.",
-      "options": ["IVF clinic", "Acupuncture Fertility", "TRT and men's health", "Egg-freezing", "Fertility guidance", "Urologist", "OB/GYN", "Family Doctor"]
+      "options": [
+        "IVF clinic",
+        "Acupuncture Fertility",
+        "TRT and men's health",
+        "Egg-freezing",
+        "Fertility guidance",
+        "Urologist",
+        "OB/GYN",
+        "Family Doctor"
+      ]
     },
     "ordersPmProperty": "orders_pm",
     "ordersPmDefault": "1-5",
     "_ordersPmDefault_note": "Default to 1-5 only when the thread gives no volume signal. If a count is mentioned ('~250 TRT patients', '5-10/mo'), map it to the closest bucket: 1-5, 6-10, 11-25, 26-50, 51-100, 100-200.",
     "declineHandling": {
       "_note": "Screen for this FIRST — a dead lead is not worth enriching. Clean decline: write the note explaining why it reads as a decline and SUGGEST Closed Lost in note + digest, then skip b2b_type/orders_pm/company backfill. Ambiguous (vague brush-off, deflection to a colleague): a [flag-uncertain] note and its own digest line. Never set a stage either way.",
-      "clearDeclineSignals": ["don't contact me", "do not contact", "not interested", "not relevant", "unsubscribe", "remove me from your list", "stop emailing", "no thank you", "we're all set", "please stop", "not looking for additional services", "take me off"],
-      "suggestOnClearDecline": { "stageId": "3744104178", "label": "Closed Lost" },
-      "suggestOnSoftNo": { "stageId": "4065138365", "label": "Interested (not now)" },
+      "clearDeclineSignals": [
+        "don't contact me",
+        "do not contact",
+        "not interested",
+        "not relevant",
+        "unsubscribe",
+        "remove me from your list",
+        "stop emailing",
+        "no thank you",
+        "we're all set",
+        "please stop",
+        "not looking for additional services",
+        "take me off"
+      ],
+      "suggestOnClearDecline": {
+        "stageId": "3744104178",
+        "label": "Closed Lost"
+      },
+      "suggestOnSoftNo": {
+        "stageId": "4065138365",
+        "label": "Interested (not now)"
+      },
       "uncertainNoteMarker": "[flag-uncertain]"
     }
   },
-
   "fieldRefresh": {
     "_note": "description and hs_next_step render on the HubSpot board cards, so both stay short. Refreshed whenever the workflow touches a deal.",
     "descriptionProperty": "description",
@@ -65,24 +131,27 @@
     "_nextStepFormat_note": "A dated log, not prose — newest line first, no year, no leading zeros ('8/14' not '08/14'). PREPEND a new line on each touch; keep the 4 most recent. If a deal is touched twice in one day, replace that day's line rather than adding a second.",
     "nextStepMaxLines": 4
   },
-
   "defaultACV": {
     "_note": "Every deal carries an amount so the board's weighted-pipeline total means something. Fill only when blank — never overwrite a real value.",
     "property": "amount",
     "value": 2500
   },
-
   "notes": {
     "_note": "ONE note per email THREAD, holding the full thread, updated in place — rewritten 2026-08-19, replacing the old one-note-per-individual-message model. The identity line is the dedup key: search the deal's existing notes for it before writing. Match with current Latest: line => skip, change nothing (the common case on a re-run). Match with an older Latest: => UPDATE that note in place to carry the full current thread. No match => create. Never write a second note for a thread that already has one; separate threads on one deal each keep their own note.",
     "markerPrefix": "[hubspot-ingest]",
     "identityLine": "[hubspot-ingest] Thread: {source}:{threadId}",
-    "identitySources": ["gmail", "lemlist", "front", "shopify"],
+    "identitySources": [
+      "gmail",
+      "smartlead",
+      "heyreach",
+      "shopify"
+    ],
     "latestLine": "Latest: {M}/{D} {Client|SwimScore}",
-    "body": "Full thread in chronological order, each message labelled with its date and sender."
+    "body": "Full thread in chronological order, each message labelled with its date and sender.",
+    "_identityFormat_note": "smartlead:<campaignId>-<leadId> (one Smartlead master-inbox item = one lead in one campaign), heyreach:<conversationId>, gmail:<threadId>, shopify:<gmail threadId of the form email>. Notes written before 2026-12-13 may carry lemlist:/front: identity lines — leave them alone; they are history, not threads to update."
   },
-
   "touchTracking": {
-    "_note": "Set every field below in ONE edit per deal, recomputed from a fresh full-thread read across Lemlist + Front + Gmail + Calendly. Never trust a stored value because 'nothing new happened today' — several have been wrong since the deal was created.",
+    "_note": "Set every field below in ONE edit per deal, recomputed from a fresh full-thread read across Smartlead + Heyreach + Gmail + Calendly. Never trust a stored value because 'nothing new happened today' — several have been wrong since the deal was created.",
     "fields": {
       "lastTouchDate": {
         "property": "last_touch_date",
@@ -92,7 +161,10 @@
       "lastTouchDirection": {
         "property": "last_touch_direction",
         "type": "enumeration",
-        "options": ["Inbound", "Outbound"],
+        "options": [
+          "Inbound",
+          "Outbound"
+        ],
         "_note": "Inbound = the lead replied or booked/accepted a call. Outbound = we sent the last message and have not heard back."
       },
       "lastMessage": {
@@ -118,79 +190,112 @@
       "replyChannel": {
         "property": "reply_channel",
         "type": "enumeration",
-        "options": ["email", "linkedin", "call"],
+        "options": [
+          "email",
+          "linkedin",
+          "call"
+        ],
         "_note": "The ACQUISITION channel. Set once; a demo call held later never rewrites this to 'call'."
       },
       "lemlistCampaignReply": {
         "property": "lemlist_campaign_reply",
-        "_note": "Campaign name the reply came from. Blank if the deal has no traceable Lemlist thread."
+        "_note": "Campaign name the reply came from — the Smartlead campaign (email) or the Heyreach campaign (LinkedIn). The HubSpot property keeps its legacy name lemlist_campaign_reply; do not rename it. Blank if no traceable campaign thread."
       }
     },
     "_prefixRule_note": "The Client:/SwimScore: prefix belongs on lastMessage ONLY. initialReplyLead and initialReplySS are the literal text with no prefix — the property name already establishes the sender. Found violated on production deals; it is in the end-of-run spot-check for that reason.",
     "sources": {
-      "lemlist": "get_inbox_conversation on the contact — the FULL thread, not the get_inbox_conversations preview. Many Lemlist mailboxes never cc shaffy@ or info@, so zero Gmail results for a Lemlist-sourced lead is a real answer, not a broken search.",
-      "front": "search_conversations on the contact's email AND domain, then read_conversation on EVERY result — a contact often has 2-3 threads, and the newest updatedAt is not reliably the one with the newest real message. Confirm by content that each thread is that person.",
+      "smartlead": "Campaign email. fetch_master_inbox_replies (filters.replyTimeBetween, fetch_message_history true) or get_lead_by_email -> get_campaigns_by_lead_id -> get_campaign_lead_message_history for the FULL email_history, both directions. One master-inbox item is one lead in one campaign: the same clinic in two campaigns is two histories — take the newest message across all of them. Cheap first pass: Supabase public.smartlead_reply_log (project ngfffsonprudcaybzggz), written nightly by daily-outreach-stats, with we_replied / we_replied_at already computed — then cover anything since last night from Smartlead itself. Many sending mailboxes never cc shaffy@ or info@, so zero Gmail results for a Smartlead-sourced lead is a real answer, not a broken search.",
+      "heyreach": "LinkedIn. get_conversations_v2 (page to the end) to find the lead's conversation, then get_chatroom for the full message list. Match on the full LinkedIn URL (https://www.linkedin.com/in/<slug>/ with trailing slash); stored values are sometimes bare slugs — look them up in Supabase campaign_leads_master.linkedin_url, then heyreach_campaign_leads.profile_url.",
       "gmail": "Search DOMAIN-WIDE — `(from:@theirdomain.com OR to:@theirdomain.com) in:anywhere` — not the single contact address; colleagues at the same clinic correspond too. Fall back to a single address only on a personal domain. in:anywhere already includes Sent. Any SwimScore sender counts as a real outbound touch even when Shaffy is only cc'd: info@myswimscore.com, elara.k@maleswimscore.com, stewart.hill@checkswimscore.com, syb@myswimscore.com, and the rotating campaign aliases.",
       "calendly": "ALWAYS also search from:notifications@calendly.com, from:teamcalendly@send.calendly.com, and subject:\"Accepted:\" — a booking is often the true last touch when no message has moved. Also check DocuSign completion notifications (from:dse@docusign.net or similar) the same way — a signature-completed notification is a real client action."
     },
     "_notificationsAreTouchpoints_warning": "Calendly and DocuSign notifications are TOUCHPOINTS, not noise. Found violated in production on 2026-08-19: a run bucketed ~57 Gmail threads as 'system/calendar/billing notification noise' by sender pattern and excluded them from the Step 2 reconciliation without opening them, which meant any Calendly booking or DocuSign signature in that batch never updated its deal's touch-tracking. Every Calendly/DocuSign thread must be individually opened, attributed to a deal (contact email, then company domain), and used to recompute last_touch_date/last_touch_direction/last_message (touchTracking.fields, calendarEventFormat) — never excluded by sender pattern alone. The only sends safe to exclude that way are ones with no client on either end: SwimScore's own internal team calendar invites, Mercury/banking notifications, HubSpot's own system emails, and generic Google account/security notifications.",
-    "_directionMislabel_warning": "BOTH systems lie about direction. Front's kind/origin.kind routinely label SwimScore's own reply-in-thread as inbound-from-customer. Lemlist tags our own outbound as an inbound 'emailsReplied' activity, sometimes with a positive aiLeadInterest score. Read the body and the signature to decide who actually sent a message — never the metadata.",
+    "_directionMislabel_warning": "Decide direction from the message itself, never a tool's tag. Smartlead: email_history type SENT is ours, REPLY is theirs — and Smartlead stops the sequence on reply, so a SENT after a REPLY is a person at SwimScore answering, not an automated step. Smartlead also counts auto-replies and out-of-office as REPLY: read the body before treating one as a touch. Heyreach: the sender on each message — ours is the LinkedIn account running the campaign. Our side for email is shaffy@, info@, alex@myswimscore.com and EVERY mailbox Smartlead sends from; get the live set once per run with get_email_accounts (never a hardcoded domain list — the sending domains rotate).",
     "_threadTruncation_warning": "search_threads SILENTLY TRUNCATES long threads — in production it returned 4 messages of a real 16-message thread, hiding weeks of activity including the actual last touch, with no error or indication. For any thread that looks like a running exchange, call get_thread on the threadId. If it overflows to a saved file, read it with `jq '[.messages[] | {date, sender, toRecipients, ccRecipients, subject, snippet}] | sort_by(.date)'` and take the true last message.",
     "_noFabrication_warning": "Never write a last_touch_date you have not personally seen in a retrieved thread, activity, or calendar notification. If a date cannot be pinned to a real retrieved item, it is wrong."
   },
-
   "replyOwedAudit": {
     "_note": "Added 2026-08-20 at Shaffy's request — this is a KEY metric and goal of this workflow, not a nice-to-have. Steps 1 and 2 only refresh initial_reply_ss for deals they happen to touch (Reply-to-be-enriched, or a thread that landed in the Gmail lookback window) — a deal sitting further along the pipeline with no recent Gmail activity can carry a stale, wrongly-empty initial_reply_ss indefinitely, hiding a reply the team already sent (most replies go out immediately, so an empty field on an older deal is more likely a logging gap than a real gap). This step exists to catch and correct exactly that, pipeline-wide, and to keep the reply-owed list — the thing Shaffy actually acts on — trustworthy.",
     "enabled": true,
     "scope": "Every OPEN deal in pipeline 2314112732, i.e. dealstage NOT IN staleFollowUp.excludeStages (Closed Lost, First order placed, Actively ordering, No orders L3M) — not just Reply-to-be-enriched. Includes deals already covered by step 1; re-checking them is redundant but harmless and keeps the logic one rule instead of two.",
     "filter": "initial_reply_ss NOT_HAS_PROPERTY (blank).",
-    "checkSource": "Front ONLY, per Shaffy's instruction — search_conversations on the contact's email AND company domain, then read_conversation on EVERY result (same discipline as touchTracking.sources.front). Front aggregates every rotating cold-outreach mailbox, which is exactly where a same-day reply the team sent would show up even if it never reached Gmail/Lemlist.",
-    "_ifReplyFound_note": "A genuine SwimScore reply-to-the-lead's-first-reply found in Front (verbatim, no prefix, never a placeholder) means the stored empty field was WRONG — this is a correction, not new data being invented. Set initial_reply_ss, recompute time_to_first_reply_hrs from the two real timestamps, and refresh last_touch_date/last_touch_direction/last_message (touchTracking.fields) from whatever the true latest event now is. Attach/update the thread note per the standard note rule (identity line front:<conversationId>) — never skip the note just because this is an audit pass.",
-    "_ifNoReplyFound_note": "No SwimScore reply found in Front → the empty field is correct, not a gap. Leave it exactly as-is (still empty) — this deal genuinely needs a reply and belongs in the reply-owed list. Do not write anything.",
-    "_noFabrication_note": "Never infer a reply happened because 'the team usually replies fast' — that is exactly the assumption this audit exists to verify, not a substitute for checking. Only Front content counts as evidence.",
+    "checkSource": "Smartlead (email deals) AND Heyreach (LinkedIn deals) — check both when a deal could have either. Smartlead: get_lead_by_email on the contact (and any colleague at the domain), get_campaigns_by_lead_id, then get_campaign_lead_message_history for EVERY campaign the lead is in — a SENT after their first REPLY is our reply. smartlead_reply_log.we_replied is a fast first check but is only as fresh as last night's run, so confirm a false there against Smartlead. Heyreach: get_chatroom on the lead's conversation — a message from our account after their first message is our reply. Also run the domain-wide Gmail search (touchTracking.sources.gmail): once a lead replies the conversation often moves to Shaffy's Gmail.",
+    "_ifReplyFound_note": "A genuine SwimScore reply-to-the-lead's-first-reply found in Smartlead, Heyreach or Gmail (verbatim, no prefix, never a placeholder) means the stored empty field was WRONG — this is a correction, not new data being invented. Set initial_reply_ss, recompute time_to_first_reply_hrs from the two real timestamps, and refresh last_touch_date/last_touch_direction/last_message (touchTracking.fields) from whatever the true latest event now is. Attach/update the thread note per the standard note rule (identity line smartlead:<campaignId>-<leadId> or heyreach:<conversationId>) — never skip the note just because this is an audit pass.",
+    "_ifNoReplyFound_note": "No SwimScore reply found in Smartlead, Heyreach or Gmail → the empty field is correct, not a gap. Leave it exactly as-is (still empty) — this deal genuinely needs a reply and belongs in the reply-owed list. Do not write anything.",
+    "_noFabrication_note": "Never infer a reply happened because 'the team usually replies fast' — that is exactly the assumption this audit exists to verify, not a substitute for checking. Only real Smartlead/Heyreach/Gmail content counts as evidence.",
     "logging": "Every deal this step corrects (found a real reply that was missing) gets its own digest line: deal — how long the reply sat unlogged — who replied and when. This log is the actual point of the step: it tells Shaffy who genuinely still needs a reply vs. who was a logging gap already handled, so following up chases the right list."
   },
-
   "sources": {
-    "lemlist": { "enabled": true, "_note": "Primary source for a lead's first reply, on BOTH channels a campaign runs — email AND LinkedIn. Filter Lemlist's own warm-up traffic: subjects ending '- lemwarmup' are never a real lead." },
-    "front":   { "enabled": true, "inboxId": "inb_nh7fs", "inboxName": "Email Replies", "ticketPrefix": "SU-", "_note": "Email only, no LinkedIn visibility. Aggregates replies across every rotating cold-outreach sending mailbox (myswimscore.com / withswimscore.com / swimscoreview.com / viewswimscore.com / malescore.com / goswimscore.com). Its real value is catching email follow-ups that never resurface in Lemlist's inbox view. Front ticket status (Open/Waiting/Resolved) and '<name> - In Contact' tags are Front-side handling state — informational only, never mapped onto dealstage. Filter auto-replies: 'Automatic reply:', 'Thank you for your email', 'We will get back to you shortly', 'Thank you for contacted...'." },
-    "gmail":   { "enabled": true, "mailbox": "shaffy@myswimscore.com", "lookbackDays": 1, "_note": "Narrowed from 2 days to 1 (24h) on 2026-08-20 at Shaffy's request. Every message from the last 24 hours, BOTH directions. Search `in:inbox newer_than:1d` AND `in:sent newer_than:1d` for shaffy@myswimscore.com — a follow-up he sent that has not been answered never appears in the inbox, and missing it produces a false stale flag. Also read threads where he is only cc'd (cc:shaffy@myswimscore.com) and threads from the team senders. MANDATORY RECONCILIATION: count the threads these searches return and count the threads accounted for in the digest (touched, explicitly excluded, or no-matching-deal) — the two must match before the run is reported done. On 2026-08-19, 8 real client threads (NP Modalities, OKC Fertility, Awakin Men's Health, Ares Men's Health, CycleScript, Wellbar Co, Wellness Culture, Perrenia Wellness) matched this exact search and were never logged, while the run's own digest claimed a clean pass — do not repeat that." },
-    "shopify": { "enabled": true, "canCreateDeals": true, "_note": "Website contact-form submissions ONLY — the 'New customer message' emails to info@myswimscore.com. This is the one inbound channel no automation watches, so it is the one place this workflow creates a deal (see shopifyIntake). Do NOT read Shopify orders or customers — B2C, out of scope for the pipeline entirely." }
+    "smartlead": {
+      "enabled": true,
+      "_note": "Primary source for a lead's first EMAIL reply. Tools: fetch_master_inbox_replies, get_lead_by_email, get_campaigns_by_lead_id, get_campaign_lead_message_history, get_email_accounts. Read-only in this workflow — never reply, pause, stop or unsubscribe anyone here (cross-channel stops belong to daily-outreach-stats). Ignore auto-replies and out-of-office ('Automatic reply:', 'Thank you for your email', 'We will get back to you shortly', OOO) even though Smartlead counts them as replies."
+    },
+    "heyreach": {
+      "enabled": true,
+      "_note": "Primary source for a lead's first LINKEDIN reply. Tools: get_conversations_v2, get_chatroom. Read-only in this workflow — never send, stop or pause a lead here."
+    },
+    "gmail": {
+      "enabled": true,
+      "mailbox": "shaffy@myswimscore.com",
+      "lookbackDays": 1,
+      "_note": "Narrowed from 2 days to 1 (24h) on 2026-08-20 at Shaffy's request. Every message from the last 24 hours, BOTH directions. Search `in:inbox newer_than:1d` AND `in:sent newer_than:1d` for shaffy@myswimscore.com — a follow-up he sent that has not been answered never appears in the inbox, and missing it produces a false stale flag. Also read threads where he is only cc'd (cc:shaffy@myswimscore.com) and threads from the team senders. MANDATORY RECONCILIATION: count the threads these searches return and count the threads accounted for in the digest (touched, explicitly excluded, or no-matching-deal) — the two must match before the run is reported done. On 2026-08-19, 8 real client threads (NP Modalities, OKC Fertility, Awakin Men's Health, Ares Men's Health, CycleScript, Wellbar Co, Wellness Culture, Perrenia Wellness) matched this exact search and were never logged, while the run's own digest claimed a clean pass — do not repeat that."
+    },
+    "shopify": {
+      "enabled": true,
+      "canCreateDeals": true,
+      "_note": "Website contact-form submissions ONLY — the 'New customer message' emails to info@myswimscore.com. This is the one inbound channel no automation watches, so it is the one place this workflow creates a deal (see shopifyIntake). Do NOT read Shopify orders or customers — B2C, out of scope for the pipeline entirely."
+    }
   },
-
   "shopifyIntake": {
     "_note": "The ONLY deal-creation path in this workflow. Keep B2B intent only — a clinic, practice, or partner asking about offering testing to their patients. A patient asking about their own kit, results, or order is B2C: skip, create nothing.",
     "enabled": true,
     "formSubject": "New customer message",
     "arrivesAt": "info@myswimscore.com",
     "searchBeforeCreate": "Search by the sender's email on the contact record, by their company domain, AND for any deal linked to that company with no contact. Contact-form leads frequently already exist from an earlier campaign touch — the common case is that a deal is already there.",
-    "createAt": { "pipeline": "2314112732", "stage": "4154315512", "stageLabel": "Reply (to-be-enriched)" },
+    "createAt": {
+      "pipeline": "2314112732",
+      "stage": "4154315512",
+      "stageLabel": "Reply (to-be-enriched)"
+    },
     "_createAt_note": "Never any further along the pipeline, however warm the enquiry reads.",
     "ownerOnCreate": "Omit hubspot_owner_id entirely. HubSpot may auto-populate one anyway — leave whatever it sets (the workflow never sets or clears an owner) and name the new deal in the digest so Shaffy can reassign.",
     "thenEnrich": "Link the company, attach the enquiry as a note, and set touch-tracking with reply_channel=email, initial_reply_lead = their enquiry text, and initial_reply_ss empty until we have actually answered."
   },
-
   "orgLinking": {
     "_note": "Backfill a missing Company on any deal this workflow touches. SEARCH BY DOMAIN FIRST and reuse on match — a blind create produced 5 duplicate companies in one live run. Company records only; never a contact, never a deal (outside shopifyIntake).",
     "enabled": true,
     "matchBy": "the deal's associated contact's email domain",
-    "personalDomains": ["gmail.com", "yahoo.com", "outlook.com", "hotmail.com", "icloud.com", "aol.com", "protonmail.com", "proton.me", "live.com", "msn.com"],
+    "personalDomains": [
+      "gmail.com",
+      "yahoo.com",
+      "outlook.com",
+      "hotmail.com",
+      "icloud.com",
+      "aol.com",
+      "protonmail.com",
+      "proton.me",
+      "live.com",
+      "msn.com"
+    ],
     "_personalDomains_note": "Never create a company from one of these — flag the deal in the digest for manual review instead."
   },
-
   "contactLinking": {
-    "_note": "Associate every real participant in a touched thread with that deal, not just the one contact HubSpot happened to attach at creation. A deal is often linked to only the first person who ever replied; a colleague who joins later (a practice manager, another provider) frequently has no association at all, which then hides their messages from a later Front/Gmail domain search. Runs on every deal a run touches, in both step 1 and step 2 — not just intake deals.",
+    "_note": "Associate every real participant in a touched thread with that deal, not just the one contact HubSpot happened to attach at creation. A deal is often linked to only the first person who ever replied; a colleague who joins later (a practice manager, another provider) frequently has no association at all, which then hides their messages from a later Smartlead/Gmail domain search. Runs on every deal a run touches, in both step 1 and step 2 — not just intake deals.",
     "enabled": true,
     "matchBy": "email address of every distinct external sender/addressee on the thread (skip SwimScore's own addresses)",
     "canCreate": true,
     "_canCreate_note": "SEARCH BY EMAIL FIRST and reuse on match — same discipline as orgLinking, where a blind create produced 5 duplicate companies in one live run. Create a contact only when the email has no record anywhere and it belongs to a real thread participant (firstname/lastname/email pulled from the thread signature, nothing invented); associate it with the deal and, if one exists, the company. Never edit an existing contact's fields — that stays hard rule 3."
   },
-
   "staleFollowUp": {
-    "_note": "Step 5. A deal is stale when last_touch_date is more than thresholdDays ago. VERIFY DIRECTLY before flagging — an undated from:/to: Gmail search plus Lemlist and Front, reading the actual date of the last message. Never carry a stale flag forward from a stored field or a previous run; that stored field is what is being tested.",
+    "_note": "Step 5. A deal is stale when last_touch_date is more than thresholdDays ago. VERIFY DIRECTLY before flagging — an undated from:/to: Gmail search plus Smartlead and Heyreach, reading the actual date of the last message. Never carry a stale flag forward from a stored field or a previous run; that stored field is what is being tested.",
     "enabled": true,
     "thresholdDays": 4,
-    "excludeStages": ["3744104178", "3744632518", "3744632519", "4047247046"],
+    "excludeStages": [
+      "3744104178",
+      "3744632518",
+      "3744632519",
+      "4047247046"
+    ],
     "_excludeStages_note": "Closed Lost, plus everything from 'First order placed' onward — those are customers, not open pipeline.",
     "splitByOwner": true,
     "_splitByOwner_note": "Group the brief by deal owner: Alex (163314964), then Shaffy (162479602), then Unassigned/other as a third group. Skip a group entirely if empty rather than printing an empty header.",
@@ -200,12 +305,11 @@
     ],
     "lineFormat": "Deal name, days quiet, who spoke last, and the single most useful detail for picking it back up (what they asked, what was promised)."
   },
-
   "email": {
     "_note": "The daily brief is EMAIL ONLY. It goes to Shaffy alone; nothing is posted to Slack or any shared channel.",
     "dailyRecapTo": "shaffy@myswimscore.com",
     "subjectFormat": "SwimScore daily sweep — {M}/{D}"
   },
-
-  "_removed_2026-08-19": "Removed in the enrichment-only rewrite, deliberately, not by oversight: Notion internal tracker and the notion-todos workflow; Granola call notes; HubSpot Task creation (stale items go to Slack now, not a task queue); reading the Slack deal channels as an ingest source; general deal creation and the newDealDiscovery block (a separate automation creates a deal on every Lemlist reply; only shopifyIntake above still creates); every stage-advance rule; and the owner-clearing policy (it emptied the field the Slack split now groups by)."
+  "_removed_2026-08-19": "Removed in the enrichment-only rewrite, deliberately, not by oversight: Notion internal tracker and the notion-todos workflow; Granola call notes; HubSpot Task creation (stale items go to Slack now, not a task queue); reading the Slack deal channels as an ingest source; general deal creation and the newDealDiscovery block (a separate automation creates a deal on every Lemlist reply; only shopifyIntake above still creates); every stage-advance rule; and the owner-clearing policy (it emptied the field the Slack split now groups by).",
+  "_removed_2026-12-13": "Front and Lemlist removed as sources at Shaffy's request; replaced by Smartlead (email) and Heyreach (LinkedIn). The Front inbox id (inb_nh7fs) and the lemwarmup filter went with them."
 }

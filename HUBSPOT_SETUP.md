@@ -1,7 +1,7 @@
 # HubSpot pipeline setup — the single source of truth
 
-The enrichment sweep keeps every HubSpot deal **in context** — it reads Lemlist,
-Front, and Gmail, writes the conversation onto the right deal as a note, and
+The enrichment sweep keeps every HubSpot deal **in context** — it reads Smartlead,
+Heyreach, and Gmail, writes the conversation onto the right deal as a note, and
 fills the touch-tracking fields that say where each conversation actually stands.
 HubSpot holds everything; it's the canonical record.
 
@@ -15,8 +15,8 @@ for the core pipeline):
 | Capability | Provider | Used for |
 |---|---|---|
 | CRM (source of truth) | **HubSpot** (MCP) | Deals, notes, context fields — read + write |
-| Outreach | **Lemlist** (MCP) | First replies, email **and** LinkedIn |
-| Shared inbox | **Front** (MCP) | Email replies across the rotating sending mailboxes |
+| Campaign email | **Smartlead** (MCP) | First email replies and the full campaign email history |
+| LinkedIn | **Heyreach** (MCP) | First LinkedIn replies and the full LinkedIn conversation |
 | Email | **Gmail** (native MCP) | Shaffy's full conversation per deal |
 | Chat | **Slack** (MCP) | Output only — the stale brief to `#daily-recap` |
 | Store | **Shopify** (MCP) | B2B website contact form only; orders/customers out of scope |
@@ -44,7 +44,7 @@ pipeline pulled from this account.
 | Interested (not now) | `4065138365` |
 
 **Reply (to-be-enriched)** is the intake bucket: a separate automation drops every
-Lemlist reply here, and this workflow's step 1 sweeps it for context.
+campaign reply here, and this workflow's step 1 sweeps it for context.
 
 > Stage **internal ids** differ from their labels, and **labels get renamed in the
 > HubSpot UI without notice** — this file has drifted before. The workflow always
@@ -105,7 +105,8 @@ than trusted from what's already stored:
   **no `Client:`/`SwimScore:` prefix** (that prefix belongs on `last_message`
   only). `initial_reply_ss` left **empty means a reply is owed** — a deliberate
   flag that drives the digest and ranks the deal to the top of the Slack brief.
-- `time_to_first_reply_hrs`, `reply_channel`, `lemlist_campaign_reply`.
+- `time_to_first_reply_hrs`, `reply_channel`, `lemlist_campaign_reply` (legacy
+  name; now holds the Smartlead or Heyreach campaign).
 - `b2b_type`, `orders_pm` (default `1-5`), `amount` (`2500` when blank).
 
 **Board-card fields:** `description` (max 2 sentences) and `hs_next_step` (a dated
@@ -113,7 +114,7 @@ log, newest line first, 4 lines max). Both render on the card, so both stay shor
 
 ## Deal creation — one channel only
 
-A separate automation creates a deal the moment a **Lemlist reply** lands, so this
+A separate automation creates a deal the moment a **campaign reply** lands, so this
 workflow does not. The single exception is the **Shopify website contact form**
 (`"New customer message"` emails to `info@myswimscore.com`) — nothing else watches
 that channel, so a genuine B2B enquiry with no existing deal gets one created at
@@ -138,10 +139,12 @@ live run.
 
 ## Two traps that produced wrong data
 
-- **Front and Lemlist both lie about direction.** Front's `kind`/`origin.kind`
-  routinely label SwimScore's own reply-in-thread as inbound-from-customer;
-  Lemlist tags our outbound as an inbound `emailsReplied` activity, sometimes with
-  a positive `aiLeadInterest` score. Decide direction from the body and signature.
+- **Decide message direction from the message, not a tag.** In Smartlead,
+  `email_history` type `SENT` is ours and `REPLY` is theirs; Smartlead stops the
+  sequence on reply, so a `SENT` after a `REPLY` is a person answering. Smartlead
+  also counts auto-replies and out-of-office as replies, so read the body. Our
+  sending mailboxes rotate: get the live list with `get_email_accounts` each run,
+  never a hardcoded domain list.
 - **`search_threads` silently truncates.** It returned 4 messages of a real
   16-message thread in production, hiding the actual last touch with no error.
   Use `get_thread` on any running exchange.

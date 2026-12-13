@@ -25,7 +25,7 @@ Most clients fit this shape, so it's the default in `client.example.json`:
 | Email | Gmail, Outlook | Connector for the main inbox; extra mailboxes via OAuth refresh tokens (`EMAIL_SETUP.md`) |
 | Chat | Slack, Google Chat | Connector for the primary workspace; extra Slack workspaces via `xoxp-` user tokens (`SLACK_SETUP.md`). Teams is out of scope. |
 | Meeting notes | Granola, Fireflies, Otter, Gemini | Provider connector / API key |
-| Outreach | Lemlist | Lemlist MCP connector |
+| Outreach | Smartlead (email), Heyreach (LinkedIn) | Smartlead and Heyreach MCP connectors |
 | CRM (source of truth) | HubSpot | HubSpot MCP connector (see `HUBSPOT_SETUP.md`) |
 
 If a capability's tool isn't available in a given company's Claude, set

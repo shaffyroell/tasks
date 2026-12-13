@@ -1,10 +1,10 @@
 ---
 name: daily-crm
-description: Enrich the existing HubSpot pipeline with conversation context, then email a stale-deal brief to shaffy@myswimscore.com. Sweeps every deal at "Reply (to-be-enriched)" and fills its touch-tracking fields from the Lemlist inbox and Front (who spoke last, whether SwimScore has replied yet, first reply on each side, channel), links every thread participant's contact record to the deal (creating one, search-first, only if genuinely new), then reads every Gmail message from the last 24 hours — inbox and sent, for shaffy@myswimscore.com — reconciling a thread count so none go unlogged, and attaches each lead-related email thread to its deal as a single full-thread note that is updated in place as the thread grows. Then audits every open pipeline deal with an empty initial_reply_ss against Front to catch replies that were sent but never logged — this reply-owed list is the workflow's key metric. Then checks the Shopify website contact form for new B2B enquiries. Ends by emailing shaffy@myswimscore.com the deals with no touchpoint in 4+ days, split by owner (Alex / Shaffy) and ranked by who to contact first. Runs several times a day; every write is idempotent. This workflow NEVER moves a deal between stages and NEVER edits an existing contact's fields, and creates a deal in exactly one case — a Shopify contact-form enquiry with no existing deal; Lemlist replies get their deal from a separate automation.
+description: Enrich the existing HubSpot pipeline with conversation context, then email a stale-deal brief to shaffy@myswimscore.com. Sweeps every deal at "Reply (to-be-enriched)" and fills its touch-tracking fields from Smartlead (campaign email) and Heyreach (LinkedIn) (who spoke last, whether SwimScore has replied yet, first reply on each side, channel), links every thread participant's contact record to the deal (creating one, search-first, only if genuinely new), then reads every Gmail message from the last 24 hours — inbox and sent, for shaffy@myswimscore.com — reconciling a thread count so none go unlogged, and attaches each lead-related email thread to its deal as a single full-thread note that is updated in place as the thread grows. Then audits every open pipeline deal with an empty initial_reply_ss against Smartlead and Heyreach to catch replies that were sent but never logged — this reply-owed list is the workflow's key metric. Then checks the Shopify website contact form for new B2B enquiries. Ends by emailing shaffy@myswimscore.com the deals with no touchpoint in 4+ days, split by owner (Alex / Shaffy) and ranked by who to contact first. Runs several times a day; every write is idempotent. This workflow NEVER moves a deal between stages and NEVER edits an existing contact's fields, and creates a deal in exactly one case — a Shopify contact-form enquiry with no existing deal; campaign replies get their deal from a separate automation.
 ---
 
 Enrich the existing pipeline. Config: committed `hubspot.json`. Open with a
-per-source preflight (HubSpot, Lemlist, Front, Gmail, Shopify, Gmail send), then work
+per-source preflight (HubSpot, Smartlead, Heyreach, Gmail, Shopify, Gmail send), then work
 the five steps in order.
 
 ## What this workflow is
@@ -18,7 +18,7 @@ Its single most important number is the **reply-owed list** — every deal where
 `initial_reply_ss` is empty, meaning nobody has logged a SwimScore reply to the
 lead's first message. Steps 1 and 2 only refresh that field for deals they
 happen to touch; step 3 exists specifically to verify it pipeline-wide against
-Front, because a logging gap on an older deal reads exactly like a real one and
+Smartlead and Heyreach, because a logging gap on an older deal reads exactly like a real one and
 sends someone chasing a reply that was already sent.
 
 ## Hard rules — no exceptions, ever
@@ -29,7 +29,7 @@ sends someone chasing a reply that was already sent.
    outgrown its stage, say so in the digest — never act on it.
 2. **Never create a deal — with exactly one exception: a Shopify contact-form
    enquiry (step 4).** A separate automation already creates a deal the moment a
-   Lemlist reply lands, so a Lemlist, Front, or Gmail lead with no deal is
+   campaign reply lands, so a Smartlead, Heyreach, or Gmail lead with no deal is
    information for the digest, not a gap for this workflow to fill. The website
    contact form is the one channel no automation watches, so it is the one place
    this workflow creates.
@@ -57,41 +57,59 @@ not a sample. For each one, work it end to end before moving on.
 HubSpot already stores — the stored value is exactly what you are verifying, so
 trusting it is circular and will carry an old error forward forever.
 
-- **Lemlist** — `get_inbox_conversation` on the deal's contact, the *full*
-  thread, both directions, not the `get_inbox_conversations` preview.
-- **Front** — `search_conversations` for the contact's email and domain, then
-  `read_conversation` on **every** result. A contact often has 2–3 threads, and
-  the newest `updatedAt` is not reliably the one with the newest real message
-  (a stale thread re-touched by system processing has sorted above a live reply
-  in production). Confirm by content that each thread is actually that person.
-- Filter Front noise before treating anything as a reply: subjects ending
-  `- lemwarmup` are Lemlist's warm-up network, never a real lead; so are
-  auto-replies (`Automatic reply:`, `Thank you for your email`,
-  `We will get back to you shortly`, `Thank you for contacted...`).
+- **Smartlead** (campaign email) — `get_lead_by_email` on the deal's contact
+  (and any colleague at the same domain), `get_campaigns_by_lead_id`, then
+  `get_campaign_lead_message_history` for **every** campaign the lead is in —
+  the *full* `email_history`, both directions. One master-inbox item is one lead
+  in one campaign, so the same clinic in two campaigns is two histories: take the
+  newest message across all of them, and never count the second campaign's sends
+  as follow-ups on the first. For a cheap first pass, Supabase
+  `public.smartlead_reply_log` (project `ngfffsonprudcaybzggz`, written nightly
+  by `daily-outreach-stats`) already holds each reply with `we_replied` /
+  `we_replied_at`; cover anything since last night with
+  `fetch_master_inbox_replies` (`filters.replyTimeBetween`,
+  `fetch_message_history` true).
+- **Heyreach** (LinkedIn) — `get_conversations_v2` to find the lead's
+  conversation (page to the end), then `get_chatroom` for the full message list.
+  Heyreach wants the full `https://www.linkedin.com/in/<slug>/` URL with the
+  trailing slash; stored values are sometimes bare slugs — look them up in
+  Supabase `campaign_leads_master.linkedin_url`, then
+  `heyreach_campaign_leads.profile_url`.
+- **Both are read-only here.** Never reply, pause, stop or unsubscribe anyone in
+  Smartlead or Heyreach — cross-channel stops belong to `daily-outreach-stats`.
+- Filter noise before treating anything as a reply: Smartlead counts
+  auto-replies and out-of-office as replies (`Automatic reply:`,
+  `Thank you for your email`, `We will get back to you shortly`,
+  `Thank you for contacted...`). Read the body.
 
-**b. Decide direction from message content, never from metadata.** Both systems
-lie about this, confirmed repeatedly in production:
+**b. Decide direction from the message itself, never from a tool's tag.**
 
-- Front's `kind` / `origin.kind` routinely label SwimScore's own reply-in-thread
-  as inbound-from-customer.
-- Lemlist tags our own outbound as an inbound `emailsReplied` activity, sometimes
-  with a positive `aiLeadInterest` score attached.
+- Smartlead: `email_history` type `SENT` is ours, `REPLY` is theirs. Smartlead
+  stops the sequence the moment someone replies, so a `SENT` after a `REPLY` is a
+  person at SwimScore answering, not an automated step.
+- Heyreach: the sender on each message. Ours is the LinkedIn account running
+  the campaign.
+- Our side for email is `shaffy@`, `info@`, `alex@myswimscore.com` and **every
+  mailbox Smartlead sends from**. Get the live set once per run with
+  `get_email_accounts` (page until a short page) — never a hardcoded domain
+  list, since the sending domains rotate and our own chases start reading as
+  their replies.
 
-Read the body and the signature. Who actually typed this?
+When in doubt, read the body and the signature. Who actually typed this?
 
 **c. Set the touch-tracking fields** (`touchTracking.fields`), all of them, in
 one edit, recomputed from the read above:
 
 | Field | What goes in it |
 |---|---|
-| `last_touch_date` | Date of the true last message from **any** source — Lemlist, Front, Gmail, or a Calendly booking/acceptance. |
+| `last_touch_date` | Date of the true last message from **any** source — Smartlead, Heyreach, Gmail, or a Calendly booking/acceptance. |
 | `last_touch_direction` | `Inbound` if the lead spoke last (a Calendly acceptance counts as Inbound), `Outbound` if we did. |
 | `last_message` | Literal text of that last message, prefixed `Client: ` or `SwimScore: `. If the true last touch is a calendar acceptance with no text, describe *that* event — never leave an older message sitting here. |
 | `initial_reply_lead` | The lead's chronologically **first** reply to our outreach, verbatim, **no prefix**. Even if it is one word. Do not skip a short reply to record a later, meatier one — that also corrupts `time_to_first_reply_hrs`. Set once. |
 | `initial_reply_ss` | Our reply *to that first reply* — not our original cold email — verbatim, **no prefix**. **Leave empty if we genuinely have not answered yet.** Empty is a deliberate flag meaning a reply is owed; it drives the digest and the step-3 ranking. |
 | `time_to_first_reply_hrs` | Hours between those two. Blank while `initial_reply_ss` is blank. |
 | `reply_channel` | Acquisition channel (`email` / `linkedin` / `call`). Set once, at first enrichment. A later call never rewrites this to `call`. |
-| `lemlist_campaign_reply` | Campaign name the reply came from, if traceable. |
+| `lemlist_campaign_reply` | Smartlead or Heyreach campaign name the reply came from, if traceable. (Legacy property name — keep it.) |
 
 The `Client:`/`SwimScore:` prefix belongs on `last_message` **only** — the
 property name already tells you who sent the other two.
@@ -108,8 +126,8 @@ in production. Fall back to a single address only on a personal domain
 sender counts as a real outbound touch even when Shaffy is only cc'd —
 `info@myswimscore.com`, `elara.k@maleswimscore.com`,
 `stewart.hill@checkswimscore.com`, `syb@myswimscore.com`, and the rotating
-campaign aliases. Many Lemlist mailboxes never cc Shaffy at all, so zero Gmail
-results for a Lemlist-sourced lead is a real answer, not a broken search.
+campaign aliases. Many Smartlead mailboxes never cc Shaffy at all, so zero Gmail
+results for a Smartlead-sourced lead is a real answer, not a broken search.
 
 **f. Attach the conversation as a note** — one note per thread, per the note
 rule below (shared with step 2).
@@ -211,7 +229,7 @@ what's missing before finishing — do not report completion on a partial pass.
 
 - Start the note body with a stable identity line so re-runs can find it:
   `[hubspot-ingest] Thread: <source>:<threadId>` — e.g. `gmail:1a018ad161ee`,
-  `lemlist:ctc_xxx`, `front:cnv_xxx`. Follow it with
+  `smartlead:<campaignId>-<leadId>`, `heyreach:<conversationId>`. Follow it with
   `Latest: <M/D> <Client|SwimScore>` so you can tell at a glance whether the
   note is current.
 - Below that, the full thread in chronological order, each message labelled with
@@ -242,7 +260,7 @@ not just the one contact HubSpot happened to attach when the deal was created.**
 A deal often carries only the first person who ever replied; a colleague who
 joins the thread later (a practice manager, another provider at the same clinic)
 frequently has no association to the deal at all, which then hides their
-messages from a Front/Gmail domain search on a later run.
+messages from a Smartlead/Gmail domain search on a later run.
 
 For every distinct external sender or addressee on a thread you touch (steps
 1a/1e/2) — skip SwimScore's own addresses:
@@ -261,7 +279,7 @@ Run this on every deal a run touches, in both step 1 and step 2 — not just
 intake deals — same reasoning as the `b2b_type` backfill above: skipping it
 anywhere outside step 1 means most of the pipeline never gets fully linked.
 
-## Step 3 — Reply-owed audit: verify `initial_reply_ss` against Front, pipeline-wide
+## Step 3 — Reply-owed audit: verify `initial_reply_ss` against Smartlead and Heyreach, pipeline-wide
 
 This is the workflow's key metric, added 2026-08-20. `initial_reply_ss` empty
 means "nobody has logged a SwimScore reply to this lead" — Shaffy and the team
@@ -280,11 +298,21 @@ verified today is redundant but harmless; it keeps this one rule instead of two.
 
 **Filter:** `initial_reply_ss NOT_HAS_PROPERTY` (blank).
 
-**Check source: Front only.** For each matching deal, `search_conversations` on
-the contact's email AND company domain, then `read_conversation` on **every**
-result — same discipline as the touch-tracking Front source in step 1. Front
-aggregates every rotating cold-outreach mailbox, so a same-day reply the team
-sent shows up there even when it never reached Gmail or Lemlist.
+**Check sources: Smartlead, Heyreach and Gmail.** For each matching deal:
+
+- **Smartlead** (email deals) — `get_lead_by_email` on the contact and any
+  colleague at the domain, `get_campaigns_by_lead_id`, then
+  `get_campaign_lead_message_history` for **every** campaign. A `SENT` after
+  their first `REPLY` is our reply. `smartlead_reply_log.we_replied` is a fast
+  first check but only as fresh as last night's run, so confirm a `false` there
+  against Smartlead itself.
+- **Heyreach** (LinkedIn deals) — `get_chatroom` on the lead's conversation. A
+  message from our account after their first message is our reply.
+- **Gmail** — the domain-wide search from step 1e. Once a lead replies, the
+  conversation often moves to Shaffy's Gmail, so a silent campaign thread does
+  not mean nobody answered.
+
+Check both Smartlead and Heyreach when a deal could have either channel.
 
 **If a genuine SwimScore reply is found** (a real reply to the lead's first
 message — verbatim, no prefix, never a placeholder like `"SwimScore replied"`):
@@ -295,19 +323,20 @@ correct it.
 - Refresh `last_touch_date` / `last_touch_direction` / `last_message`
   (`touchTracking.fields`) from whichever event is now the true latest.
 - Attach or update the thread note per the note rule (identity line
-  `front:<conversationId>`) — an audit pass never skips the note.
+  `smartlead:<campaignId>-<leadId>` or `heyreach:<conversationId>`) — an audit
+  pass never skips the note.
 - Log it: deal name, how long the reply sat unlogged, who replied and when.
   This is the actual point of the step — it tells Shaffy which deals were a
   logging gap already handled vs. which ones genuinely still need a reply, so
   follow-up chases the right list.
 
-**If no SwimScore reply is found in Front:** the empty field is correct. Leave
+**If no SwimScore reply is found in Smartlead, Heyreach or Gmail:** the empty field is correct. Leave
 it exactly as-is — do not write anything, do not guess, do not assume "we
 probably replied." This deal genuinely belongs on the reply-owed list.
 
 **Never infer a reply happened because "the team usually replies fast."** That
 assumption is exactly what this audit exists to verify, not a substitute for
-checking. Only real Front content counts as evidence.
+checking. Only real Smartlead, Heyreach or Gmail content counts as evidence.
 
 ## Step 4 — Shopify contact form (the one place deals get created)
 
@@ -351,7 +380,7 @@ pipeline, excluding `staleFollowUp.excludeStages` (Closed Lost, and everything
 from First order placed onward — those are customers, not open pipeline).
 
 **Verify before you flag.** Re-check the contact directly with an undated
-`from:`/`to:` Gmail search plus Lemlist and Front, and read the actual date of
+`from:`/`to:` Gmail search plus Smartlead and Heyreach, and read the actual date of
 the last message. Never carry a stale flag forward on the strength of a stored
 field or a previous run — that stored field is what you are testing.
 
@@ -404,7 +433,7 @@ quiet a week. Name the deal and the one-line reason it is worth someone's time
   here — it should now be trustworthy pipeline-wide, not just for deals steps 1-2
   happened to touch.
 - **Reply-owed audit (step 3)** — how many open deals were checked, how many
-  had a real Front reply that was missing and got corrected (name each one, with
+  had a real Smartlead/Heyreach/Gmail reply that was missing and got corrected (name each one, with
   how long it sat unlogged), and how many were confirmed genuinely still owed.
   A zero-corrections run is a fine outcome — it means the field was already
   trustworthy — but say so explicitly rather than omitting the section.
@@ -430,7 +459,7 @@ quiet a week. Name the deal and the one-line reason it is worth someone's time
 1. `last_touch_date NOT_HAS_PROPERTY` across Reply-to-be-enriched deals → should be empty.
 2. `initial_reply_ss NOT_HAS_PROPERTY` across the whole open pipeline → after
    step 3 has run, every deal on this list should be one you actually checked
-   against Front and confirmed still owed — not one you skipped because it
+   against Smartlead/Heyreach and confirmed still owed — not one you skipped because it
    wasn't at Reply-to-be-enriched or in the Gmail window.
 3. No `initial_reply_lead` / `initial_reply_ss` value starts with a sender prefix
    (`Client:`, `SwimScore:`, or a rep's name like `Katelyn:`), and neither holds a
@@ -450,7 +479,7 @@ quiet a week. Name the deal and the one-line reason it is worth someone's time
    that exact shortcut, on the very next run, hid an unknown number of real
    client touchpoints inside a ~57-thread bucket that was never opened.
 6. Every open deal that had `initial_reply_ss` blank at the START of step 3 was
-   actually checked against Front — not assumed clean because it "probably got
+   actually checked against Smartlead/Heyreach — not assumed clean because it "probably got
    a reply." Count them: deals checked in step 3 should equal the count from
    spot-check 2 taken before step 3 ran. If a deal was skipped, the reply-owed
    list is not trustworthy yet and the run is not done — this check exists

@@ -2,7 +2,7 @@
 
 The enrichment sweep runs as a **recurring scheduled session** in the Claude Code
 web app, pointed at this repo. It runs in your authenticated account, so the
-connected integrations (HubSpot, Gmail, Slack, Lemlist, Front, Shopify) are
+connected integrations (HubSpot, Gmail, Slack, Smartlead, Heyreach, Shopify) are
 available without extra tokens.
 
 Docs: https://code.claude.com/docs/en/claude-code-on-the-web

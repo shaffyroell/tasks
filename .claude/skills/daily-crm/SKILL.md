@@ -3,9 +3,36 @@ name: daily-crm
 description: Enrich the existing HubSpot pipeline with conversation context, then email a stale-deal brief to shaffy@myswimscore.com. Sweeps every deal at "Reply (to-be-enriched)" and fills its touch-tracking fields from Smartlead (campaign email) and Heyreach (LinkedIn) (who spoke last, whether SwimScore has replied yet, first reply on each side, channel), links every thread participant's contact record to the deal (creating one, search-first, only if genuinely new), then reads every Gmail message from the last 24 hours — inbox and sent, for shaffy@myswimscore.com — reconciling a thread count so none go unlogged, and attaches each lead-related email thread to its deal as a single full-thread note that is updated in place as the thread grows. Then audits every open pipeline deal with an empty initial_reply_ss against Smartlead and Heyreach to catch replies that were sent but never logged — this reply-owed list is the workflow's key metric. Then checks the Shopify website contact form for new B2B enquiries. Ends by emailing shaffy@myswimscore.com the deals with no touchpoint in 4+ days, split by owner (Alex / Shaffy) and ranked by who to contact first. Runs several times a day; every write is idempotent. This workflow NEVER moves a deal between stages and NEVER edits an existing contact's fields, and creates a deal in exactly one case — a Shopify contact-form enquiry with no existing deal; campaign replies get their deal from a separate automation.
 ---
 
-Enrich the existing pipeline. Config: committed `hubspot.json`. Open with a
-per-source preflight (HubSpot, Smartlead, Heyreach, Gmail, Shopify, Gmail send), then work
-the five steps in order.
+Enrich the existing pipeline. Config: committed `hubspot.json`. Open with the
+source preflight below, then work the five steps in order.
+
+## Source preflight — every source must actually be read (added 2026-12-21)
+
+Smartlead, Heyreach and Gmail are all connected. A run that only *assumes* it
+checked them is worthless. Before step 1, make one real read against each and
+record the result in the digest:
+
+| Source | Preflight call | Must cover in the run |
+|---|---|---|
+| **Smartlead** | `get_email_accounts` (also gives our live sending mailboxes) | every deal's full `email_history`, both directions |
+| **Heyreach** | `get_conversations_v2` limit 100 | **every** conversation, paged to the end (`offset` += 100 until `totalCount` is reached), not just the newest page |
+| **Gmail inbox** | `in:inbox newer_than:1d` | every thread in the window |
+| **Gmail sent** | `in:sent newer_than:1d` | every thread in the window |
+| HubSpot, Shopify form, Gmail send | a cheap read | as in steps 1-5 |
+
+- If a tool is not loaded, search for it with ToolSearch using the server's
+  name (e.g. `Smartlead`, `Heyreach`). Servers can still be connecting when a run
+  starts. Wait and retry (3 tries, ~30 s apart) before treating it as down.
+- **If a source is still unreachable after retries, that is the headline.** Put
+  it in the first sentence of the brief and the run's notification. Then fall
+  back to (in order): the reply text the deal-creation automation saves in the
+  deal `description` (`Email:` / `Reply:` lines). This is verbatim lead text and is
+  valid for `initial_reply_lead`, `last_message`, `lemlist_campaign_reply`
+  (`Campaign:` line) and `b2b_type`. Then Supabase `smartlead_reply_log`, and say
+  how old it is. Never leave a field blank that the description already answers.
+- The digest gets a **Sources** line: each source, read OK / failed, and how
+  much was covered (e.g. `Heyreach 260/260 conversations`,
+  `Smartlead 26/26 intake deals + 20/20 reply-owed`).
 
 ## What this workflow is
 
@@ -131,6 +158,16 @@ results for a Smartlead-sourced lead is a real answer, not a broken search.
 
 **f. Attach the conversation as a note** — one note per thread, per the note
 rule below (shared with step 2).
+
+**Every field, every touched deal.** Steps c and g together are the full field
+set: `last_touch_date`, `last_touch_direction`, `last_message`,
+`initial_reply_lead`, `initial_reply_ss` (only if we really replied),
+`time_to_first_reply_hrs`, `reply_channel`, `lemlist_campaign_reply`, `b2b_type`,
+`orders_pm`, `amount`, `description`, `hs_next_step`, plus company and every
+participant contact linked. After writing a deal, re-read it. Any of these still
+blank needs a one-line reason in the digest (e.g. "Calendly booking, no written
+reply", "no b2b_type option fits: naturopath"). A blank with no reason is a gap,
+and the run is not done.
 
 **g. Fill the qualifying fields**, unless the reply is a clean decline (then
 just note it and move on — a dead lead is not worth enriching):
@@ -452,9 +489,13 @@ quiet a week. Name the deal and the one-line reason it is worth someone's time
   notifications are touchpoints, not noise" above) vs. genuine administrative
   noise (internal team invites, banking, HubSpot/Google system mail). Never
   report a single unbroken "notification noise" number.
+- **Sources**: Smartlead, Heyreach, Gmail inbox, Gmail sent, each read OK or
+  failed, with coverage counts (see the source preflight)
+- **Field gaps**: every touched deal still missing a field from the full set,
+  with the reason
 - Anything the run could not complete, named plainly
 
-## Before you finish — spot-check all six
+## Before you finish — spot-check all eight
 
 1. `last_touch_date NOT_HAS_PROPERTY` across Reply-to-be-enriched deals → should be empty.
 2. `initial_reply_ss NOT_HAS_PROPERTY` across the whole open pipeline → after
@@ -484,3 +525,9 @@ quiet a week. Name the deal and the one-line reason it is worth someone's time
    spot-check 2 taken before step 3 ran. If a deal was skipped, the reply-owed
    list is not trustworthy yet and the run is not done — this check exists
    because the whole point of step 3 is that an unchecked deal is worthless data.
+7. Every source in the preflight was actually read this run: Smartlead,
+   Heyreach (paged to `totalCount`, not one page), Gmail inbox and Gmail sent.
+   The digest's Sources line shows a count for each. "Assumed checked" is a fail.
+8. Re-read every deal you touched and confirm the full field set (step 1,
+   "Every field, every touched deal") is filled, or that each blank field has a
+   reason in the digest's Field gaps section.

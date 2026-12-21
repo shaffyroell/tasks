@@ -311,5 +311,41 @@
     "subjectFormat": "SwimScore daily sweep — {M}/{D}"
   },
   "_removed_2026-08-19": "Removed in the enrichment-only rewrite, deliberately, not by oversight: Notion internal tracker and the notion-todos workflow; Granola call notes; HubSpot Task creation (stale items go to Slack now, not a task queue); reading the Slack deal channels as an ingest source; general deal creation and the newDealDiscovery block (a separate automation creates a deal on every Lemlist reply; only shopifyIntake above still creates); every stage-advance rule; and the owner-clearing policy (it emptied the field the Slack split now groups by).",
-  "_removed_2026-12-13": "Front and Lemlist removed as sources at Shaffy's request; replaced by Smartlead (email) and Heyreach (LinkedIn). The Front inbox id (inb_nh7fs) and the lemwarmup filter went with them."
+  "_removed_2026-12-13": "Front and Lemlist removed as sources at Shaffy's request; replaced by Smartlead (email) and Heyreach (LinkedIn). The Front inbox id (inb_nh7fs) and the lemwarmup filter went with them.",
+  "sourcePreflight": {
+    "_note": "Added 2026-12-21. Smartlead, Heyreach and Gmail are connected; every run must make a real read against each before step 1 and report coverage counts in the digest's Sources line. If a tool isn't loaded, ToolSearch by the server's name and retry 3x ~30s apart. A source still unreachable after retries is the brief's first sentence and the notification's headline.",
+    "required": [
+      "smartlead",
+      "heyreach",
+      "gmailInbox",
+      "gmailSent",
+      "hubspot"
+    ],
+    "heyreachCoverage": "Page get_conversations_v2 (limit 100, offset += 100) until totalCount is reached; get_chatroom for every reply-owed LinkedIn deal.",
+    "fallbackOrder": [
+      "deal description (automation-captured verbatim reply: Campaign:/Email:/Reply: lines)",
+      "Supabase smartlead_reply_log (state its age)"
+    ]
+  },
+  "fieldCompleteness": {
+    "_note": "Added 2026-12-21. Every touched deal gets the full set below; re-read after writing. Any field still blank needs a one-line reason in the digest's Field gaps section.",
+    "fields": [
+      "last_touch_date",
+      "last_touch_direction",
+      "last_message",
+      "initial_reply_lead",
+      "initial_reply_ss",
+      "time_to_first_reply_hrs",
+      "reply_channel",
+      "lemlist_campaign_reply",
+      "b2b_type",
+      "orders_pm",
+      "amount",
+      "description",
+      "hs_next_step",
+      "company association",
+      "participant contact associations"
+    ],
+    "initialReplySSException": "initial_reply_ss stays blank when we genuinely have not replied; that blank is the reply-owed flag, not a gap."
+  }
 }

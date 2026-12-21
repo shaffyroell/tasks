@@ -25,6 +25,10 @@ The guardrails, restated here so they are visible without loading anything else:
    brief splits on.
 4. **Every write is idempotent.** This runs several times a day; a second run an
    hour later must produce no duplicate notes and no churn.
+5. **Every source is actually read, and every field is filled.** Smartlead,
+   Heyreach (all conversations, paged to the end) and Gmail inbox + sent each
+   get a real read, reported with counts in the digest's Sources line. Every
+   touched deal gets the full field set, or a stated reason per blank field.
 
 The five steps, in order:
 
